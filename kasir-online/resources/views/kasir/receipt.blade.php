@@ -1,85 +1,74 @@
 <!DOCTYPE html>
-<html lang="id">
+<html>
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Struk #{{ str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</title>
     <style>
-        body { 
-            font-family: 'Courier New', monospace; 
-            width: 280px; 
-            margin: 0 auto; 
-            padding: 10px; 
-            font-size: 12px; 
-            line-height: 1.4;
-        }
-        .text-center { text-align: center; }
-        .text-right { text-align: right; }
-        .dashed { border-top: 1px dashed #000; margin: 8px 0; }
-        .bold { font-weight: bold; }
-        table { width: 100%; border-collapse: collapse; }
-        td { padding: 2px 0; }
-        .small { font-size: 10px; }
+        body {font-family:'Courier New',monospace;width:280px;margin:20px auto;font-size:12px;line-height:1.4}
+        .c {text-align:center}
+        .b {font-weight:bold}
+        .f {display:flex;justify-content:space-between}
+        .d {border-top:1px dashed #000;margin:12px 0}
+        .qr {width:140px;height:140px;margin:10px auto;display:block}
+        .box {background:#f0fff8;border:2px dashed #00aa00;padding:10px;border-radius:8px;margin-top:10px;text-align:center}
     </style>
 </head>
 <body onload="window.print()">
-    <div class="text-center bold">
-        <h3 style="margin:5px 0; font-size:14px;">WARUNG NASGOR ALE</h3>
-        <p style="margin:5px 0;">Jl. Raya Gang Sempit No.99<br>Telp: 0812-3456-7890</p>
-        <p>===============================</p>
-    </div>
 
-    <p class="bold">STRUK PEMBELIAN<br>
-       No: {{ str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</p>
+<div class="c b">WARUNG NASGOR ALE</div>
+<div class="c">Jl. Raya Gang Sempit No.99<br>Telp: 0812-3456-7890</div>
+<div class="c">===============================</div>
 
-    <p>
-        Tanggal : {{ \Carbon\Carbon::parse($transaction->transaction_date)->format('d/m/Y H:i') }}<br>
-        Kasir   : {{ $transaction->user->name }}
-    </p>
+<div class="c b">STRUK #{{ str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</div>
+<div class="c">{{ now()->format('d/m/Y H:i') }} | Kasir: {{ auth()->user()->name ?? 'Admin' }}</div>
 
-    <div class="dashed"></div>
+<div class="d"></div>
 
-    @foreach($transaction->items as $item)
-    <div style="margin-bottom:8px;">
-        <div class="bold">{{ $item->product->name }}</div>
-        <div style="display:flex; justify-content:space-between;">
+{{-- LOOP SEMUA ITEM --}}
+@foreach($transaction->items as $item)
+    {{-- PRODUK FISIK --}}
+    @if($item->product)
+        <div class="b">{{ $item->product->name }}</div>
+        <div class="f">
             <span>{{ $item->quantity }} x {{ number_format($item->price_at_sale) }}</span>
             <span>Rp {{ number_format($item->subtotal) }}</span>
         </div>
-    </div>
-    @endforeach
+    @endif
 
-    <div class="dashed"></div>
+    {{-- GAME DIGITAL --}}
+    @if($item->game)
+        <div class="b">{{ $item->game->name }}</div>
+        <div class="f">
+            <span>1 x {{ number_format($item->price_at_sale) }}</span>
+            <span>Rp {{ number_format($item->subtotal) }}</span>
+        </div>
 
-    <table>
-        <tr>
-            <td class="bold">Total</td>
-            <td class="text-right bold">Rp {{ number_format($transaction->total_amount) }}</td>
-        </tr>
-        <tr>
-            <td>Dibayar</td>
-            <td class="text-right">Rp {{ number_format($transaction->paid_amount) }}</td>
-        </tr>
-        <tr>
-            <td class="bold">Kembalian</td>
-            <td class="text-right bold">Rp {{ number_format($transaction->change_amount) }}</td>
-        </tr>
-    </table>
+        <div class="box">
+            <div class="b" style="color:green;font-size:14px">MAIN LANGSUNG!</div>
+            <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data={{ urlencode(route('game.play', $item->game->id)) }}" class="qr">
+            <div style="font-size:10px;word-break:break-all;margin:5px 0">
+                {{ route('game.play', $item->game->id) }}
+            </div>
+            <div style="color:green;font-size:10px">Scan QR → langsung main!</div>
+        </div>
+    @endif
+@endforeach
 
-    <div class="dashed"></div>
+<div class="d"></div>
 
-    <div class="text-center small">
-        <p>~~~ TERIMA KASIH ~~~<br>
-           Telah belanja di Warung Nasgor Ale<br>
-           Barang yang sudah dibeli tidak dapat<br>
-           ditukar atau dikembalikan</p>
-        <p>Powered by KasirOnline v1.0</p>
-    </div>
+<div class="f b"><span>TOTAL</span><span>Rp {{ number_format($transaction->total_amount) }}</span></div>
+<div class="f"><span>Dibayar</span><span>Rp {{ number_format($transaction->paid_amount) }}</span></div>
+<div class="f b"><span>Kembalian</span><span>Rp {{ number_format($transaction->change_amount) }}</span></div>
 
-    <script>
-        window.print();
-        // Optional: kembali ke POS setelah print
-        // setTimeout(() => window.close(), 500);
-    </script>
+<div class="d"></div>
+
+<div class="c" style="font-size:11px">
+    ~~~ TERIMA KASIH ~~~<br>
+    <b>Warung Nasgor Ale</b><br>
+    Makan + Main Game = Happy!
+</div>
+
+<script>window.print()</script>
 </body>
 </html>

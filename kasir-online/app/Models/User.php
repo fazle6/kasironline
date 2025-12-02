@@ -14,8 +14,20 @@ class User extends Authenticatable
 
     protected $fillable = ['name','email','password','role'];
 
-    public function transactions()
-    {
-        return $this->hasMany(Transaction::class);
-    }
+    // Tambahkan relasi transactions kalau belum ada
+public function transactions()
+{
+    return $this->hasMany(Transaction::class);
+}
+
+// INI YANG PALING PENTING!
+public function hasPurchasedGame($gameId)
+{
+    return $this->transactions()
+        ->whereHas('items', function($q) use ($gameId) {
+            $q->where('game_id', $gameId)
+              ->where('is_purchased', true);
+        })
+        ->exists();
+}
 }

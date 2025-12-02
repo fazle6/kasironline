@@ -13,4 +13,10 @@ class TransactionItem extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    // App/Models/TransactionItem.php
+public function game()
+{
+    return $this->belongsTo(Game::class);
+}
 }
