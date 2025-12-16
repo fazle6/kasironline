@@ -1,74 +1,115 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Struk #{{ str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</title>
-    <style>
-        body {font-family:'Courier New',monospace;width:280px;margin:20px auto;font-size:12px;line-height:1.4}
-        .c {text-align:center}
-        .b {font-weight:bold}
-        .f {display:flex;justify-content:space-between}
-        .d {border-top:1px dashed #000;margin:12px 0}
-        .qr {width:140px;height:140px;margin:10px auto;display:block}
-        .box {background:#f0fff8;border:2px dashed #00aa00;padding:10px;border-radius:8px;margin-top:10px;text-align:center}
-    </style>
-</head>
-<body onload="window.print()">
+@extends('layouts.app')
 
-<div class="c b">WARUNG NASGOR ALE</div>
-<div class="c">Jl. Raya Gang Sempit No.99<br>Telp: 0812-3456-7890</div>
-<div class="c">===============================</div>
+@section('title', 'Struk Transaksi #' . str_pad($transaction->id, 6, '0', STR_PAD_LEFT))
 
-<div class="c b">STRUK #{{ str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</div>
-<div class="c">{{ now()->format('d/m/Y H:i') }} | Kasir: {{ auth()->user()->name ?? 'Admin' }}</div>
+@section('content')
+<div class="min-vh-100 position-relative" style="background: #ffffff; overflow: hidden;">
+    <div style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; background-image: 
+        radial-gradient(circle at 20% 50%, rgba(111,78,55,0.03) 0%, transparent 50%),
+        radial-gradient(circle at 80% 80%, rgba(111,78,55,0.03) 0%, transparent 50%),
+        radial-gradient(circle at 40% 80%, rgba(111,78,55,0.03) 0%, transparent 50%);
+        z-index: 0;"></div>
 
-<div class="d"></div>
+    <div class="container py-5 position-relative" style="z-index: 1;">
+        <div class="row justify-content-center">
+            <div class="col-lg-6 col-md-8 col-12">
+                <!-- Pesan Sukses -->
+                @if(session('success'))
+                    <div class="alert text-center fw-bold fs-5 mb-4 shadow-sm rounded-4" style="background: linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%); color: #155724; border: 1px solid #c3e6cb;">
+                        <i class="fas fa-check-circle me-2"></i>{{ session('success') }}
+                    </div>
+                @endif
 
-{{-- LOOP SEMUA ITEM --}}
-@foreach($transaction->items as $item)
-    {{-- PRODUK FISIK --}}
-    @if($item->product)
-        <div class="b">{{ $item->product->name }}</div>
-        <div class="f">
-            <span>{{ $item->quantity }} x {{ number_format($item->price_at_sale) }}</span>
-            <span>Rp {{ number_format($item->subtotal) }}</span>
-        </div>
-    @endif
+                <!-- Area Struk -->
+                <div id="print-area" class="rounded-4 shadow-lg p-5 mx-auto" style="max-width: 400px; background: linear-gradient(135deg, #fff9f0 0%, #fff5e8 100%); border: 2px solid #f0e6dc;">
+                    <div class="text-center mb-4">
+                        <i class="fas fa-mug-hot me-2" style="font-size: 2rem; color: #6f4e37;"></i>
+                        <h3 class="fw-bold mb-0" style="color: #6f4e37;">FAZZCOFFEE</h3>
+                        <p class="mb-0" style="color: #8b6f47;">Kopi Berkualitas • Nyaman • Berkesan!</p>
+                    </div>
 
-    {{-- GAME DIGITAL --}}
-    @if($item->game)
-        <div class="b">{{ $item->game->name }}</div>
-        <div class="f">
-            <span>1 x {{ number_format($item->price_at_sale) }}</span>
-            <span>Rp {{ number_format($item->subtotal) }}</span>
-        </div>
+                    <div class="text-center my-4">
+                        <h4 class="fw-bold mb-1" style="color: #6f4e37;">STRUK #{{ str_pad($transaction->id, 6, '0', STR_PAD_LEFT) }}</h4>
+                        <p style="color: #8b6f47; margin: 0;">{{ $transaction->created_at->format('d M Y • H:i') }}</p>
+                        <p style="color: #8b6f47;">Kasir: {{ auth()->user()->name }}</p>
+                    </div>
 
-        <div class="box">
-            <div class="b" style="color:green;font-size:14px">MAIN LANGSUNG!</div>
-            <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data={{ urlencode(route('game.play', $item->game->id)) }}" class="qr">
-            <div style="font-size:10px;word-break:break-all;margin:5px 0">
-                {{ route('game.play', $item->game->id) }}
+                    <hr style="border-style: dashed; border-color: #f0e6dc;">
+
+                    <!-- Daftar Item -->
+                    @foreach($transaction->items as $item)
+                        <div class="d-flex justify-content-between mb-3">
+                            <div>
+                                <div class="fw-bold" style="color: #6f4e37;">{{ $item->product->name }}</div>
+                                <small style="color: #8b6f47;">{{ $item->quantity }} × Rp {{ number_format($item->price_at_sale) }}</small>
+                            </div>
+                            <div class="fw-bold text-end" style="color: #6f4e37;">Rp {{ number_format($item->subtotal) }}</div>
+                        </div>
+                    @endforeach
+
+                    <hr style="border-style: dashed; border-color: #f0e6dc;">
+
+                    <!-- Total -->
+                    <div class="fs-5 mb-4">
+                        <div class="d-flex justify-content-between fw-bold fs-4 mb-2" style="color: #6f4e37;">
+                            <span>TOTAL BELANJA</span>
+                            <span>Rp {{ number_format($transaction->total_amount) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between" style="color: #8b6f47;">
+                            <span>Dibayar</span>
+                            <span>Rp {{ number_format($transaction->paid_amount) }}</span>
+                        </div>
+                        <div class="d-flex justify-content-between fw-bold mt-2" style="color: #6f4e37;">
+                            <span>Kembalian</span>
+                            <span>Rp {{ number_format($transaction->change_amount) }}</span>
+                        </div>
+                    </div>
+
+                    <hr style="border-style: dashed; border-color: #f0e6dc;">
+
+                    <div class="text-center mt-4">
+                        <h4 class="fw-bold mb-2" style="color: #6f4e37;">TERIMA KASIH!</h4>
+                        <p class="mb-0" style="color: #8b6f47;">Sudah menikmati</p>
+                        <p class="fw-bold mb-0" style="color: #6f4e37;">FazzCoffee</p>
+                        <p style="color: #8b6f47; margin-top: 0.5rem;">Sampai jumpa lagi ☕</p>
+                    </div>
+                </div>
+
+                <!-- Tombol Print -->
+                <div class="text-center mt-3 mb-3">
+                    <button onclick="window.print()" class="btn btn-lg px-4 shadow" style="background: linear-gradient(135deg, #8b6f47 0%, #6f4e37 100%); color: white; border: none; max-width: 400px;">
+                        <i class="fas fa-print me-2"></i> CETAK STRUK
+                    </button>
+                </div>
+
+                <!-- Tombol Kembali ke POS -->
+                <div class="text-center">
+                    <a href="{{ route('pos.index') }}" class="btn btn-lg px-5 shadow w-100" style="background: linear-gradient(135deg, #8b6f47 0%, #6f4e37 100%); color: white; border: none; max-width: 400px;">
+                        <i class="fas fa-arrow-left me-2"></i> KEMBALI KE POS
+                    </a>
+                </div>
             </div>
-            <div style="color:green;font-size:10px">Scan QR → langsung main!</div>
         </div>
-    @endif
-@endforeach
-
-<div class="d"></div>
-
-<div class="f b"><span>TOTAL</span><span>Rp {{ number_format($transaction->total_amount) }}</span></div>
-<div class="f"><span>Dibayar</span><span>Rp {{ number_format($transaction->paid_amount) }}</span></div>
-<div class="f b"><span>Kembalian</span><span>Rp {{ number_format($transaction->change_amount) }}</span></div>
-
-<div class="d"></div>
-
-<div class="c" style="font-size:11px">
-    ~~~ TERIMA KASIH ~~~<br>
-    <b>Warung Nasgor Ale</b><br>
-    Makan + Main Game = Happy!
+    </div>
 </div>
+@endsection
 
-<script>window.print()</script>
-</body>
-</html>
+@push('styles')
+<style>
+    @media print {
+        body * { visibility: hidden; }
+        #print-area, #print-area * { visibility: visible; }
+        #print-area { 
+            position: absolute; 
+            left: 0; 
+            top: 0; 
+            width: 100%; 
+            box-shadow: none; 
+            border-radius: 0; 
+            background: white;
+            border: none;
+        }
+        .alert, .btn, .text-center.mt-5 { display: none !important; }
+    }
+</style>
+@endpush

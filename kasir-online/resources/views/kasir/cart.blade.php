@@ -24,59 +24,42 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @foreach(session('cart') as $key => $item)
-                                    @php
-                                        $isGame = str_starts_with($key, 'game_');
-                                        $quantity = $isGame ? 1 : ($item['quantity'] ?? 1);
-                                    @endphp
-                                    <tr id="row-{{ $key }}">
+                                    @foreach(session('cart') as $id => $item)
+                                    <tr id="row-{{ $id }}">
                                         <td class="ps-4">
                                             <div class="d-flex align-items-center">
-                                                <!-- GAMBAR / IKON -->
-                                                @if(!$isGame && isset($item['image']) && $item['image'])
+                                                @if(isset($item['image']) && $item['image'])
                                                     <img src="{{ asset('storage/'.$item['image']) }}" 
                                                          class="rounded me-3" width="60" height="60" style="object-fit:cover;">
-                                                @elseif($isGame)
-                                                    <div class="bg-gradient rounded me-3 d-flex align-items-center justify-content-center text-white"
-                                                         style="width:60px;height:60px;background:linear-gradient(135deg,#667eea,#764ba2);">
-                                                        <i class="fas fa-gamepad fa-2x"></i>
-                                                    </div>
                                                 @else
                                                     <div class="bg-light rounded me-3 d-flex align-items-center justify-content-center"
                                                          style="width:60px;height:60px;">
-                                                        <i class="fas fa-box text-muted fa-2x"></i>
+                                                        <i class="fas fa-bowl-food text-muted fa-2x"></i>
                                                     </div>
                                                 @endif
 
                                                 <div>
                                                     <h6 class="mb-0 fw-bold">{{ $item['name'] }}</h6>
-                                                    @if($isGame)
-                                                        <span class="badge bg-success text-white mt-1">
-                                                            Game Digital • Instant Delivery
-                                                        </span>
-                                                    @endif
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="text-success fw-bold">Rp {{ number_format($item['price']) }}</td>
-                                        <td class="text-center">
-                                            @if($isGame)
-                                                <span class="badge bg-info fs-6">1</span>
-                                            @else
-                                                <div class="d-flex align-items-center justify-content-center gap-2">
-                                                    <button onclick="updateQty('{{ $key }}', -1)" 
-                                                            class="btn btn-sm btn-outline-secondary">−</button>
-                                                    <span class="fw-bold fs-5 w-px-50">{{ $quantity }}</span>
-                                                    <button onclick="updateQty('{{ $key }}', 1)" 
-                                                            class="btn btn-sm btn-outline-secondary">+</button>
-                                                </div>
-                                            @endif
+                                        <td class="text-success fw-bold price-cell" data-price="{{ $item['price'] }}">
+                                            Rp {{ number_format($item['price']) }}
                                         </td>
-                                        <td class="text-primary fw-bold">
-                                            Rp {{ number_format($item['price'] * $quantity) }}
+                                        <td class="text-center">
+                                            <div class="d-flex align-items-center justify-content-center gap-2">
+                                                <button type="button" onclick="updateQty('{{ $id }}', -1)" 
+                                                        class="btn btn-sm btn-outline-secondary btn-minus">−</button>
+                                                <span class="fw-bold fs-5 w-px-50 quantity-display">{{ $item['quantity'] ?? 1 }}</span>
+                                                <button type="button" onclick="updateQty('{{ $id }}', 1)" 
+                                                        class="btn btn-sm btn-outline-secondary btn-plus">+</button>
+                                            </div>
+                                        </td>
+                                        <td class="text-primary fw-bold subtotal-cell">
+                                            Rp {{ number_format($item['price'] * ($item['quantity'] ?? 1)) }}
                                         </td>
                                         <td class="text-end pe-4">
-                                            <button onclick="removeFromCart('{{ $key }}')" 
+                                            <button onclick="removeFromCart('{{ $id }}')" 
                                                     class="btn btn-danger btn-sm">
                                                 <i class="fas fa-trash"></i>
                                             </button>
@@ -97,7 +80,7 @@
                                 {{ number_format(collect(session('cart'))->sum(fn($i) => $i['price'] * ($i['quantity'] ?? 1))) }}
                             </span>
                         </h3>
-                        <small class="text-muted">{{ count(session('cart')) }} item di keranjang</small>
+                        <small class="text-muted item-count">{{ count(session('cart')) }} item di keranjang</small>
                     </div>
                     <div class="d-flex gap-3">
                         <button onclick="clearCart()" class="btn btn-outline-danger btn-lg">
@@ -124,8 +107,26 @@
 
 @push('scripts')
 <script>
-function removeFromCart(key) {
-    if(!confirm('Hapus item ini dari keranjang?')) return;
+// Hitung ulang total
+function recalculateGrandTotal() {
+    let total = 0;
+    document.querySelectorAll('tbody tr').forEach(row => {
+        const price = parseInt(row.querySelector('.price-cell').dataset.price);
+        const qty = parseInt(row.querySelector('.quantity-display').textContent || 1);
+        total += price * qty;
+    });
+    document.getElementById('grandTotal').textContent = total.toLocaleString('id-ID');
+}
+
+// Hitung ulang jumlah item
+function recalculateItemCount() {
+    const count = document.querySelectorAll('tbody tr').length;
+    document.querySelector('.item-count').textContent = count + ' item di keranjang';
+}
+
+// Hapus item
+function removeFromCart(id) {
+    if (!confirm('Hapus item ini dari keranjang?')) return;
 
     fetch("{{ route('pos.remove') }}", {
         method: 'POST',
@@ -133,23 +134,35 @@ function removeFromCart(key) {
             'Content-Type': 'application/json',
             'X-CSRF-TOKEN': '{{ csrf_token() }}'
         },
-        body: JSON.stringify({ product_id: key })
+        body: JSON.stringify({ product_id: id })
     })
     .then(r => r.json())
     .then(data => {
-        if(data.success) {
-            document.getElementById('row-' + key).remove();
-            updateTotalDisplay();
-            if(Object.keys(@json(session('cart') ?? [])).length <= 1) {
+        if (data.success) {
+            document.getElementById('row-' + id).remove();
+            recalculateGrandTotal();
+            recalculateItemCount();
+            if (document.querySelectorAll('tbody tr').length === 0) {
                 location.reload();
             }
+        } else {
+            alert('Gagal menghapus item');
         }
-    });
+    })
+    .catch(() => alert('Error koneksi'));
 }
 
-function updateQty(key, change) {
-    if(key.startsWith('game_')) {
-        alert('Jumlah game digital tidak bisa diubah!');
+// Update jumlah barang
+function updateQty(id, change) {
+    const row = document.getElementById('row-' + id);
+    const qtyDisplay = row.querySelector('.quantity-display');
+    let currentQty = parseInt(qtyDisplay.textContent);
+    let newQty = currentQty + change;
+
+    if (newQty < 1) {
+        if (confirm('Hapus item ini dari keranjang?')) {
+            removeFromCart(id);
+        }
         return;
     }
 
@@ -159,17 +172,33 @@ function updateQty(key, change) {
             'Content-Type': 'application/json',
             'X-CSRF-TOKEN': '{{ csrf_token() }}'
         },
-        body: JSON.stringify({ 
-            product_id: key, 
-            quantity: change,
-            type: 'product'
+        body: JSON.stringify({
+            product_id: id,
+            quantity: newQty  // Quantity absolut
         })
     })
-    .then(() => location.reload());
+    .then(r => r.json())
+    .then(data => {
+        if (data.success) {
+            qtyDisplay.textContent = newQty;
+            const price = parseInt(row.querySelector('.price-cell').dataset.price);
+            row.querySelector('.subtotal-cell').textContent = 'Rp ' + (price * newQty).toLocaleString('id-ID');
+            recalculateGrandTotal();
+            recalculateItemCount();
+        } else {
+            alert(data.error || 'Gagal update keranjang');
+            location.reload();
+        }
+    })
+    .catch(() => {
+        alert('Error koneksi');
+        location.reload();
+    });
 }
 
+// Kosongkan keranjang
 function clearCart() {
-    if(confirm('Kosongkan seluruh keranjang?')) {
+    if (confirm('Kosongkan seluruh keranjang?')) {
         fetch("{{ route('pos.clear') }}", {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' }
@@ -177,18 +206,12 @@ function clearCart() {
         .then(() => location.reload());
     }
 }
-
-function updateTotalDisplay() {
-    const total = {{ collect(session('cart') ?? [])->sum(fn($i) => $i['price'] * ($i['quantity'] ?? 1)) }};
-    document.getElementById('grandTotal').textContent = total.toLocaleString('id-ID');
-}
 </script>
 @endpush
 
 @push('styles')
 <style>
 .w-px-50 { width: 50px; }
-.bg-gradient { background: linear-gradient(135deg, #667eea, #764ba2); }
 .table th { font-weight: 600; }
 .rounded-4 { border-radius: 1rem !important; }
 </style>

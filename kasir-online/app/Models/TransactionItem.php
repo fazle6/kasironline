@@ -7,16 +7,25 @@ use Illuminate\Database\Eloquent\Model;
 
 class TransactionItem extends Model
 {
-    protected $fillable = ['transaction_id','product_id','quantity','price_at_sale','subtotal'];
+    use HasFactory;  // ← Tambahkan ini kalau belum ada (opsional, tapi bagus untuk factory)
+
+    protected $fillable = [
+        'transaction_id',
+        'product_id',
+        'quantity',
+        'price_at_sale',
+        'subtotal',
+        // 'game_id'  ← Hapus kalau ada di sini
+    ];
 
     public function product()
     {
         return $this->belongsTo(Product::class);
     }
 
-    // App/Models/TransactionItem.php
-public function game()
-{
-    return $this->belongsTo(Game::class);
-}
+    // Hapus seluruh function ini
+    // public function game()
+    // {
+    //     return $this->belongsTo(Game::class);
+    // }
 }

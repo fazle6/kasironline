@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Transaction;
 use App\Models\Product;
 use Illuminate\Http\Request;
+use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
@@ -12,16 +13,20 @@ class DashboardController extends Controller
     {
         if (auth()->user()->role === 'admin') {
             // Data untuk admin
-            $totalSales     = Transaction::sum('total_amount');
-            $todaySales     = Transaction::whereDate('created_at', today())->sum('total_amount');
-            $totalProducts  = Product::count();
-            $recentTransactions = Transaction::with('user')->latest()->take(10)->get();
+            $totalCategories = \App\Models\Category::count();
+            $totalProducts   = Product::count();
+            $lowStockProducts = Product::where('stock', '<', 5)->count();
+            $recentProducts = Product::latest()->take(6)->get();
+            
+            // Total transaksi hari ini
+            $todayTransactions = Transaction::whereDate('created_at', Carbon::today())->count();
 
             return view('admin.dashboard', compact(
-                'totalSales',
-                'todaySales',
+                'totalCategories',
                 'totalProducts',
-                'recentTransactions'
+                'lowStockProducts',
+                'recentProducts',
+                'todayTransactions'
             ));
         }
 

@@ -23,14 +23,15 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $request->validate([
+            'category_id' => 'required|exists:categories,id',
             'name'  => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048'
         ]);
 
-        $data = $request->only(['name', 'price', 'stock']);
-        $data['slug'] = Str::slug($request->name); // Auto slug
+        $data = $request->only(['category_id', 'name', 'price', 'stock']);
+        $data['slug'] = $this->generateUniqueSlug($request->name);
 
         if ($request->hasFile('image')) {
             $data['image'] = $request->file('image')->store('products', 'public');
@@ -51,14 +52,15 @@ class ProductController extends Controller
     public function update(Request $request, Product $product)
     {
         $request->validate([
+            'category_id' => 'required|exists:categories,id',
             'name'  => 'required|string|max:255',
             'price' => 'required|numeric|min:0',
             'stock' => 'required|integer|min:0',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048'
         ]);
 
-        $data = $request->only(['name', 'price', 'stock']);
-        $data['slug'] = Str::slug($request->name);
+        $data = $request->only(['category_id', 'name', 'price', 'stock']);
+        $data['slug'] = $this->generateUniqueSlug($request->name, $product->id);
 
         if ($request->hasFile('image')) {
             // Hapus gambar lama
@@ -73,6 +75,26 @@ class ProductController extends Controller
         return redirect()
             ->route('products.index')
             ->with('success', 'Produk berhasil diperbarui!');
+    }
+
+    private function generateUniqueSlug($name, $exceptId = null)
+    {
+        $slug = Str::slug($name);
+        $query = Product::where('slug', $slug);
+        
+        if ($exceptId) {
+            $query->where('id', '!=', $exceptId);
+        }
+        
+        if ($query->exists()) {
+            $count = 2;
+            while (Product::where('slug', "{$slug}-{$count}")->exists()) {
+                $count++;
+            }
+            $slug = "{$slug}-{$count}";
+        }
+        
+        return $slug;
     }
 
     public function destroy(Product $product)
